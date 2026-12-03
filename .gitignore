@@ -26,3 +26,5 @@ data/processed/*
 
 # Streamlit
 .streamlit/secrets.toml
+
+app.py.backup

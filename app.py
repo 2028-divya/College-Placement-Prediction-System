@@ -6,6 +6,7 @@ import json
 import io
 import altair as alt
 from pathlib import Path
+import textwrap
 from src.training_recommendations import add_training_recommendations
 from src.data_quality import analyze_data_quality
 from src.analytics import (
@@ -25,7 +26,9 @@ from src.explainability import (
 from src.company_drive import (
     DEFAULT_COMPANY_CRITERIA,
     evaluate_company_drive,
-    get_company_drive_summary
+    get_company_drive_summary,
+    get_skill_development_recommendations,
+    get_targeted_training_recommendation
 )
 
 
@@ -49,24 +52,793 @@ st.set_page_config(
     layout="wide"
 )
 
-st.markdown("""
-<style>
-[data-testid="stMetric"] {
-    border: 1px solid rgba(128, 128, 128, 0.25);
-    padding: 18px;
-    border-radius: 12px;
-    transition: transform 0.25s ease, box-shadow 0.25s ease;
+
+# Welcome Screen
+if "dashboard_entered" not in st.session_state:
+    st.session_state.dashboard_entered = False
+
+if not st.session_state.dashboard_entered:
+
+
+    st.html(
+        """
+        <style>
+        [data-testid="stSidebar"] {
+            display: none;
+        }
+
+        .welcome-screen {
+            min-height: 82vh;
+            display: flex;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+            padding: 45px 5%;
+            background:
+                radial-gradient(ellipse at 82% 48%, #12364b 0%, transparent 42%),
+                radial-gradient(ellipse at 8% 5%, #103c42 0%, transparent 35%),
+                #0B0F14;
+        }
+
+        .welcome-screen::before {
+            content: "";
+            position: absolute;
+            width: 480px;
+            height: 480px;
+            right: 5%;
+            top: 12%;
+            border: 1px solid rgba(86,180,169,.15);
+            border-radius: 50%;
+            box-shadow: 0 0 90px rgba(35,190,190,.08);
+            animation: orbit 18s linear infinite;
+        }
+
+        .welcome-content {
+            width: 55%;
+            position: relative;
+            z-index: 2;
+            animation: reveal .9s ease-out both;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 35px;
+        }
+
+        .brand-mark {
+            width: 64px;
+            height: 64px;
+            border-radius: 18px;
+            display: grid;
+            place-items: center;
+            background: linear-gradient(145deg, #1b5260, #12303c);
+            border: 1px solid #327e82;
+            color: #56D6C5;
+            font-size: 27px;
+        }
+
+        .logo-symbol {
+            position: relative;
+            width: 48px;
+            height: 48px;
+        }
+
+        .logo-cap {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            width: 34px;
+            height: 19px;
+            background: #56D6C5;
+            clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+        }
+
+        .logo-base {
+            position: absolute;
+            top: 17px;
+            left: 11px;
+            width: 20px;
+            height: 11px;
+            border: 2px solid #E2E8EE;
+            border-top: 0;
+            border-radius: 0 0 10px 10px;
+        }
+
+        .logo-bars {
+            position: absolute;
+            bottom: 1px;
+            left: 9px;
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+        }
+
+        .logo-bars span {
+            width: 4px;
+            background: #56D6C5;
+            border-radius: 2px;
+        }
+
+        .logo-bars span:nth-child(1) { height: 8px; }
+        .logo-bars span:nth-child(2) { height: 13px; }
+        .logo-bars span:nth-child(3) { height: 18px; }
+
+        .logo-tassel {
+            position: absolute;
+            top: 11px;
+            right: 1px;
+            width: 2px;
+            height: 13px;
+            background: #D6A85F;
+        }
+
+        .brand-mark svg {
+            display: block !important;
+            width: 48px !important;
+            height: 48px !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            overflow: visible;
+        }
+
+        .brand-mark svg path,
+        .brand-mark svg rect,
+        .brand-mark svg circle {
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+
+        .brand-name {
+            color: #E2E8EE;
+            font-size: 19px;
+            font-weight: 700;
+            letter-spacing: .3px;
+        }
+
+        .brand-subtitle {
+            color: #8DA4B4;
+            font-size: 11px;
+            letter-spacing: 2.5px;
+            margin-top: 4px;
+        }
+
+        .brand {
+            cursor: default;
+            transition: transform .35s ease;
+        }
+
+        .brand:hover {
+            transform: translateY(-4px);
+        }
+
+        .brand-mark {
+            transition: transform .4s ease, box-shadow .4s ease;
+        }
+
+        .brand:hover .brand-mark {
+            transform: rotate(-8deg) scale(1.1);
+            box-shadow: 0 0 25px rgba(86, 214, 197, .35);
+        }
+
+        .brand-name {
+            transition: color .3s ease, letter-spacing .3s ease;
+        }
+
+        .brand:hover .brand-name {
+            color: #56D6C5;
+            letter-spacing: 1px;
+        }
+
+        .brand-subtitle {
+            transition: color .3s ease;
+        }
+
+        .brand:hover .brand-subtitle {
+            color: #56B4A9;
+        }
+
+        .eyebrow {
+            color: #56B4A9;
+            font-size: 14px;
+            letter-spacing: 2.5px;
+            font-weight: 650;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+        }
+
+        .hero-title {
+            color: #E8EEF4;
+            font-size: clamp(40px, 4.5vw, 62px);
+            font-weight: 700;
+            line-height: 1.12;
+            letter-spacing: -1.8px;
+            max-width: 700px;
+        }
+
+        .hero-title span {
+            color: #56C7BA;
+        }
+
+        .hero-description {
+            color: #AAB8C5;
+            font-size: 15px;
+            line-height: 1.75;
+            max-width: 560px;
+            margin-top: 24px;
+        }
+
+        .feature-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 22px;
+            margin-top: 36px;
+        }
+
+        .feature {
+            color: #C5D1DA;
+            font-size: 13px;
+            font-weight: 450;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            transition: color .25s ease, transform .25s ease;
+        }
+
+        .feature:hover {
+            color: #E8EEF4;
+            transform: translateY(-2px);
+        }
+
+        .feature-symbol {
+            color: #56C7BA;
+            font-size: 17px;
+            transition: transform .25s ease;
+        }
+
+.feature:hover .feature-symbol {
+    transform: scale(1.15);
 }
 
-[data-testid="stMetric"]:hover {
-    transform: translateY(-5px);
-    box-shadow: 0 8px 20px rgba(79, 70, 229, 0.18);
-}
-</style>
-""", unsafe_allow_html=True)
+        .hero-visual {
+            width: 45%;
+            min-height: 470px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            animation: reveal 1.2s ease-out both;
+        }
+
+        .visual-glow {
+            position: absolute;
+            width: 310px;
+            height: 310px;
+            border-radius: 50%;
+            background: #087b83;
+            filter: blur(110px);
+            opacity: .22;
+        }
+
+        .analytics-card {
+            position: relative;
+            width: min(390px, 90%);
+            padding: 32px;
+            border-radius: 22px;
+            background: linear-gradient(145deg,
+                rgba(29,45,59,.96),
+                rgba(16,25,36,.98));
+            border: 1px solid rgba(86,180,169,.28);
+            box-shadow: 0 25px 80px rgba(0,0,0,.4);
+            transform: rotate(-5deg);
+            animation: float 5s ease-in-out infinite;
+        }
+
+        .visual-label {
+            color: #9EB4C2;
+            font-size: 11px;
+            letter-spacing: 2px;
+        }
+
+        .visual-heading {
+            color: #E8EEF4;
+            font-size: 22px;
+            font-weight: 650;
+            letter-spacing: -.4px;
+            margin-top: 12px;
+        }
+
+        .chart-bars {
+            height: 170px;
+            display: flex;
+            align-items: end;
+            gap: 15px;
+            margin-top: 30px;
+            border-bottom: 1px solid #49616E;
+        }
+
+        .chart-bars span {
+            flex: 1;
+            border-radius: 7px 7px 0 0;
+            background: linear-gradient(180deg, #56D6C5, #167A85);
+            box-shadow: 0 0 18px rgba(86,214,197,.16);
+        }
+
+        .chart-bars span:nth-child(1) { height: 32%; }
+        .chart-bars span:nth-child(2) { height: 47%; }
+        .chart-bars span:nth-child(3) { height: 43%; }
+        .chart-bars span:nth-child(4) { height: 66%; }
+        .chart-bars span:nth-child(5) { height: 78%; }
+        .chart-bars span:nth-child(6) { height: 95%; }
+
+        .visual-footer {
+            color: #56B4A9;
+            font-size: 11px;
+            font-weight: 600;
+            margin-top: 22px;
+            letter-spacing: 1.2px;
+        }
+
+
+        .card-stack {
+            position: relative;
+            width: min(390px, 90%);
+            height: 300px;
+        }
+
+        .rotating-card {
+            position: absolute;
+            inset: 0;
+            padding: 30px;
+            border-radius: 22px;
+            background: linear-gradient(145deg,
+                rgba(29,48,63,.99),
+                rgba(18,30,43,.99));
+            border: 1px solid rgba(86,180,169,.5);
+            box-shadow: 0 25px 80px rgba(0,0,0,.45);
+            opacity: 0;
+            animation: cardCycle 15s infinite;
+        }
+
+        .rotating-card:nth-child(1) {
+            animation-delay: 0s;
+        }
+
+        .rotating-card:nth-child(2) {
+            animation-delay: 5s;
+        }
+
+        .rotating-card:nth-child(3) {
+            animation-delay: 10s;
+        }
+
+        .card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-icon {
+            color: #56D6C5;
+            font-size: 24px;
+        }
+
+        .card-stat {
+            color: #56D6C5;
+            font-size: 27px;
+            font-weight: 700;
+            margin-top: 25px;
+        }
+
+        .card-detail {
+            color: #C0CCD6;
+            font-size: 13px;
+            line-height: 1.6;
+            margin-top: 7px;
+        }
+
+        .card-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 9px;
+            margin-top: 28px;
+        }
+
+        .card-tag {
+            color: #D2E6E6;
+            background: rgba(86,180,169,.14);
+            border: 1px solid rgba(86,180,169,.3);
+            border-radius: 20px;
+            padding: 7px 11px;
+            font-size: 11px;
+        }
+
+        @keyframes cardCycle {
+            0% {
+                opacity: 0;
+                transform: translateY(18px) rotate(-3deg);
+            }
+            5%, 28% {
+                opacity: 1;
+                transform: translateY(0) rotate(-3deg);
+            }
+            34% {
+                opacity: 0;
+                transform: translateY(-18px) rotate(1deg);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(-18px) rotate(1deg);
+            }
+        }
+
+        @media (max-width: 520px) {
+            .welcome-screen {
+                padding: 28px 6%;
+            }
+
+            .hero-title {
+                font-size: clamp(34px, 9vw, 44px);
+                letter-spacing: -1.2px;
+            }
+
+            .hero-description {
+                font-size: 14px;
+                line-height: 1.7;
+            }
+
+            .feature-row {
+                gap: 16px;
+                margin-top: 28px;
+            }
+
+            .hero-visual {
+                min-height: 330px;
+            }
+
+            .analytics-card {
+                padding: 24px;
+            }
+
+            .chart-bars {
+                height: 135px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .rotating-card {
+                animation: none;
+            }
+
+            .rotating-card:first-child {
+                opacity: 1;
+            }
+        }
+
+
+        @keyframes reveal {
+            from { opacity: 0; transform: translateY(22px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(-5deg); }
+            50% { transform: translateY(-13px) rotate(-3deg); }
+        }
+
+        @keyframes orbit {
+            to { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 850px) {
+            .welcome-screen {
+                flex-direction: column;
+                align-items: flex-start;
+                padding: 35px 7%;
+            }
+
+            .welcome-content, .hero-visual {
+                width: 100%;
+            }
+
+            .brand { margin-bottom: 28px; }
+            .hero-visual { min-height: 390px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation: none !important;
+                transition: none !important;
+            }
+        }
+        </style>
+
+        <div class="welcome-screen">
+
+            <div class="welcome-content">
+
+                <div class="brand">
+                    <div class="brand-mark">
+                        <div class="logo-symbol">
+                            <div class="logo-cap"></div>
+                            <div class="logo-base"></div>
+                            <div class="logo-bars">
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                            </div>
+                            <div class="logo-tassel"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="eyebrow">PLACEMENT CELL INTELLIGENCE</div>
+
+                <div class="hero-title">
+                    Smarter Insights.<br>
+                    <span>Better Placement Decisions.</span>
+                </div>
+
+                <div class="hero-description">
+                    An intelligent platform designed to help college
+                    Placement Cells analyze student readiness, identify
+                    skill gaps, evaluate company eligibility and make
+                    data-driven placement decisions.
+                </div>
+
+                <div class="feature-row">
+                    <div class="feature">
+                        <span class="feature-symbol">▥</span>
+                        Placement Analytics
+                    </div>
+                    <div class="feature">
+                        <span class="feature-symbol">▣</span>
+                        Company Drive Intelligence
+                    </div>
+                    <div class="feature">
+                        <span class="feature-symbol">◈</span>
+                        Student Skill Insights
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="hero-visual">
+
+            <div class="visual-glow"></div>
+
+            <div class="card-stack">
+
+                <div class="rotating-card">
+                    <div class="card-top">
+                        <div class="visual-label">PLACEMENT OVERVIEW</div>
+                        <div class="card-icon">▥</div>
+                    </div>
+                    <div class="visual-heading">Student Readiness</div>
+                    <div class="card-stat">Analytics</div>
+                    <div class="card-detail">
+                        Academic performance and placement insights
+                    </div>
+                    <div class="card-tags">
+                        <span class="card-tag">CGPA Analysis</span>
+                        <span class="card-tag">Placement Trends</span>
+                    </div>
+                </div>
+
+                <div class="rotating-card">
+                    <div class="card-top">
+                        <div class="visual-label">COMPANY DRIVE</div>
+                        <div class="card-icon">▣</div>
+                    </div>
+                    <div class="visual-heading">Eligibility Insights</div>
+                    <div class="card-stat">Smart Matching</div>
+                    <div class="card-detail">
+                        Compare student profiles with company criteria
+                    </div>
+                    <div class="card-tags">
+                        <span class="card-tag">Eligible Students</span>
+                        <span class="card-tag">Skill Gaps</span>
+                    </div>
+                </div>
+
+                <div class="rotating-card">
+                    <div class="card-top">
+                        <div class="visual-label">SKILL INTELLIGENCE</div>
+                        <div class="card-icon">◈</div>
+                    </div>
+                    <div class="visual-heading">Development Priorities</div>
+                    <div class="card-stat">Skill Analysis</div>
+                    <div class="card-detail">
+                        Identify training needs and improvement areas
+                    </div>
+                    <div class="card-tags">
+                        <span class="card-tag">Technical Skills</span>
+                        <span class="card-tag">Aptitude</span>
+                    </div>
+                </div>
+
+            </div>
+
+            </div>
+
+        </div>
+        """
+    )
+
+    # Hidden navigation trigger
+    if st.button("Continue", key="welcome_navigation"):
+        st.session_state.dashboard_entered = True
+        st.rerun()
+
+    # Hide the trigger button
+    st.markdown(
+        """
+        <style>
+        div[data-testid="stButton"] {
+            display: none !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
+    )
+
+    # Keyboard and mouse navigation
+    st.components.v1.html(
+        """
+        <script>
+        (() => {
+            const doc = window.parent.document;
+            const win = window.parent;
+
+            // Remove previous listeners
+            if (win.__placementLandingHandlers) {
+                doc.removeEventListener(
+                    "keydown",
+                    win.__placementLandingHandlers.key,
+                    true
+                );
+                doc.removeEventListener(
+                    "click",
+                    win.__placementLandingHandlers.click,
+                    true
+                );
+            }
+
+            if (win.placementKeyHandler) {
+                doc.removeEventListener(
+                    "keydown",
+                    win.placementKeyHandler,
+                    true
+                );
+            }
+
+            let activated = false;
+
+            function activateDashboard() {
+                if (activated) return;
+
+                const button = [...doc.querySelectorAll("button")]
+                    .find(b => b.textContent.trim() === "Continue");
+
+                if (button) {
+                    activated = true;
+                    button.click();
+                }
+            }
+
+            function handleKey(event) {
+                if (event.repeat) return;
+
+                if (event.code !== "Space" && event.code !== "Enter") {
+                    return;
+                }
+
+                event.preventDefault();
+                activateDashboard();
+            }
+
+            function handleClick(event) {
+                const landing = doc.querySelector(".welcome-screen");
+
+                if (landing && landing.contains(event.target)) {
+                    activateDashboard();
+                }
+            }
+
+            doc.addEventListener("keydown", handleKey, true);
+            doc.addEventListener("click", handleClick, true);
+
+            win.__placementLandingHandlers = {
+                key: handleKey,
+                click: handleClick
+            };
+        })();
+        </script>
+        """,
+        height=0
+    )
+
+    st.stop()
+
+    st.components.v1.html(
+        """
+        <script>
+        (function () {
+            const parentDoc = window.parent.document;
+            const parentWin = window.parent;
+
+            if (parentWin.placementKeyHandler) {
+                parentDoc.removeEventListener(
+                    "keydown",
+                    parentWin.placementKeyHandler,
+                    true
+                );
+            }
+
+            const handler = function(event) {
+                if (event.repeat) return;
+
+                const target = event.target;
+
+                if (
+                    target &&
+                    (
+                        target.isContentEditable ||
+                        ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)
+                    )
+                ) return;
+
+                const button = parentDoc.querySelector(
+                    'button[kind="secondary"]'
+                );
+
+                if (button) {
+                    event.preventDefault();
+                    button.click();
+                }
+            };
+
+            parentWin.placementKeyHandler = handler;
+
+            parentDoc.addEventListener("keydown", handler, true);
+        })();
+        </script>
+        """,
+        height=0
+    )
+
+    st.stop()
+
+
 
 st.title("🎓 College Placement Prediction System")
 st.caption("Placement Cell Analytics Dashboard")
+
+st.markdown(
+    """
+    <style>
+    [data-testid="stMetric"] {
+        background-color: #171E26;
+        border: 1px solid #293642;
+        padding: 16px;
+        border-radius: 12px;
+    }
+
+    [data-testid="stMetricLabel"] {
+        color: #AAB8C5;
+        font-size: 14px;
+    }
+
+    [data-testid="stMetricValue"] {
+        color: #56B4A9;
+        font-size: 27px;
+        font-weight: 650;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
 
 st.divider()
 
@@ -174,7 +946,9 @@ try:
 
             st.dataframe(
                 invalid_records,
-                use_container_width=True
+                use_container_width=True,
+                hide_index=True,
+                height=300
             )
 
         # Keep only valid records
@@ -208,7 +982,9 @@ try:
         st.write("Valid Uploaded Dataset Preview")
         st.dataframe(
             uploaded_df.head(),
-            use_container_width=True
+            use_container_width=True,
+            hide_index=True,
+            height=250
         )
 
         # Predict only valid records
@@ -230,7 +1006,7 @@ try:
     results = add_training_recommendations(results)
 
     # Preserve complete results for Company Drive analysis
-    
+
     all_results = results.copy()
 
 
@@ -475,6 +1251,169 @@ try:
         )
 
 
+
+        # Analytics charts
+        st.subheader("📈 Placement Analytics")
+
+        chart_col1, chart_col2 = st.columns(2)
+
+        # Shared chart styling
+        chart_axis = {
+            "labelColor": "#AAB8C5",
+            "titleColor": "#E2E8EE",
+            "gridColor": "#293642",
+            "domainColor": "#526170",
+            "tickColor": "#526170"
+        }
+
+        if True:
+            with chart_col1:
+                st.write("Predicted Placement Distribution")
+
+                placement_counts = (
+                    results["predicted_placement"]
+                    .value_counts()
+                    .rename_axis("Placement")
+                    .reset_index(name="Students")
+                )
+
+                placement_chart = alt.Chart(placement_counts).mark_bar().encode(
+                    x=alt.X(
+                        "Placement:N",
+                        axis=alt.Axis(
+                            labelAngle=0,
+                            title="Placement",
+                            titleFontSize=15,
+                            titlePadding=17
+                        )
+                    ),
+                    y=alt.Y(
+                        "Students:Q",
+                        title="Number of Students",
+                        axis=alt.Axis(titleFontSize=14)
+                    ),
+                    color=alt.Color(
+                        "Placement:N",
+                        scale=alt.Scale(
+                            domain=["Placed", "Not Placed"],
+                            range=["#56B4A9", "#8296A8"]
+                        ),
+                        legend=None
+                    ),
+                    tooltip=["Placement", "Students"]
+                ).properties(
+                    height=300
+                ).configure(
+                    background="#0B0F14"
+                ).configure_axis(
+                    **chart_axis
+                ).configure_view(
+                    strokeOpacity=0
+                )
+
+                st.altair_chart(
+                    placement_chart,
+                    use_container_width=True
+                )
+
+            with chart_col2:
+                st.write("Student Support Priority")
+
+                risk_counts = (
+                    results["risk_level"]
+                    .value_counts()
+                    .rename_axis("Priority")
+                    .reset_index(name="Students")
+                )
+
+                risk_counts["Priority"] = pd.Categorical(
+                    risk_counts["Priority"],
+                    categories=["High", "Medium", "Low"],
+                    ordered=True
+                )
+
+                risk_counts = risk_counts.sort_values("Priority")
+
+                risk_chart = alt.Chart(risk_counts).mark_bar().encode(
+                    x=alt.X(
+                        "Priority:N",
+                        sort=["High", "Medium", "Low"],
+                        axis=alt.Axis(
+                            labelAngle=0,
+                            title="Support Priority",
+                            titleFontSize=15,
+                            titlePadding=17
+                        )
+                    ),
+                    y=alt.Y(
+                        "Students:Q",
+                        title="Number of Students",
+                        axis=alt.Axis(titleFontSize=14)
+                    ),
+                    color=alt.Color(
+                        "Priority:N",
+                        scale=alt.Scale(
+                            domain=["High", "Medium", "Low"],
+                            range=["#D6A85F", "#8296A8", "#56B4A9"]
+                        ),
+                        legend=None
+                    ),
+                    tooltip=["Priority", "Students"]
+                ).properties(
+                    height=300
+                ).configure(
+                    background="#0B0F14"
+                ).configure_axis(
+                    **chart_axis
+                ).configure_view(
+                    strokeOpacity=0
+                )
+
+                st.altair_chart(
+                    risk_chart,
+                    use_container_width=True
+                )
+
+        # Placement Probability Analysis
+        st.write("### Placement Probability Distribution")
+
+        probability_analysis = get_placement_probability_analysis(results)
+
+        probability_df = probability_analysis.reset_index()
+        probability_df.columns = ["Probability Range", "Students"]
+
+        probability_chart = alt.Chart(probability_df).mark_bar(
+            color="#56B4A9"
+        ).encode(
+            x=alt.X(
+                "Probability Range:N",
+                axis=alt.Axis(
+                    labelAngle=0,
+                    title="Placement Probability",
+                    titleFontSize=15,
+                    titlePadding=17
+                )
+            ),
+            y=alt.Y(
+                "Students:Q",
+                title="Number of Students",
+                axis=alt.Axis(titleFontSize=14)
+            ),
+            tooltip=["Probability Range", "Students"]
+                ).properties(
+                    height=350
+                ).configure(
+                    background="#0B0F14"
+                ).configure_axis(
+                    **chart_axis
+                ).configure_view(
+                    strokeOpacity=0
+                )
+
+        st.altair_chart(
+            probability_chart,
+            use_container_width=True
+        )
 
     if selected_page == "Placement Intelligence":
         # ==========================================
@@ -943,128 +1882,7 @@ try:
             ignore_index=True
         )
 
-        
-
-        # Analytics charts
-        st.subheader("📈 Placement Analytics")
-
-        chart_col1, chart_col2 = st.columns(2)
-
-        with chart_col1:
-            st.write("Predicted Placement Distribution")
-
-            placement_counts = (
-                results["predicted_placement"]
-                .value_counts()
-                .rename_axis("Placement")
-                .reset_index(name="Students")
-            )
-
-            placement_chart = alt.Chart(placement_counts).mark_bar().encode(
-                x=alt.X(
-                    "Placement:N",
-                    axis=alt.Axis(
-                        labelAngle=0,
-                        title="Placement",
-                        titleFontSize=15,
-                        titlePadding=17,
-                        titleFontWeight="normal"
-                    )
-                ),
-                y=alt.Y(
-                    "Students:Q",
-                    title="Number of Students",
-                    axis=alt.Axis(titleFontSize=14)
-                ),
-                tooltip=["Placement", "Students"]
-            ).properties(height=300, padding={"bottom": 10})
-
-            st.altair_chart(
-                placement_chart,
-                use_container_width=True
-            )
-
-        with chart_col2:
-            st.write("Student Support Priority")
-
-            risk_counts = (
-                results["risk_level"]
-                .value_counts()
-                .rename_axis("Priority")
-                .reset_index(name="Students")
-            )
-
-            # Add this code here
-            risk_counts["Priority"] = pd.Categorical(
-                risk_counts["Priority"],
-                categories=["High", "Medium", "Low"],
-                ordered=True
-            )
-
-            risk_counts = risk_counts.sort_values("Priority")
-
-            # Existing chart code continues
-
-            risk_chart = alt.Chart(risk_counts).mark_bar().encode(
-                x=alt.X(
-                    "Priority:N",
-                    sort=["High", "Medium", "Low"],
-                    axis=alt.Axis(
-                        labelAngle=0,
-                        title="Support Priority",
-                        titleFontSize=15,
-                        titlePadding=17,
-                        titleFontWeight="normal"
-                    )
-                ),
-                y=alt.Y(
-                    "Students:Q",
-                    title="Number of Students",
-                    axis=alt.Axis(titleFontSize=14)
-                ),
-                tooltip=["Priority", "Students"]
-            ).properties(height=300, padding={"bottom": 9})
-
-            st.altair_chart(
-                risk_chart,
-                use_container_width=True
-            )
-
-        # Placement Probability Analysis
-        st.write("### Placement Probability Distribution")
-
-        probability_analysis = get_placement_probability_analysis(results)
-
-        probability_df = probability_analysis.reset_index()
-
-        probability_df.columns = ["Probability Range", "Students"]
-
-        probability_chart = alt.Chart(probability_df).mark_bar().encode(
-            x=alt.X(
-                "Probability Range:N",
-                axis=alt.Axis(
-                    labelAngle=0,
-                    title="Placement Probability",
-                    titleFontSize=15,
-                    titlePadding=17,
-                    titleFontWeight="normal"
-                )
-            ),
-            y=alt.Y(
-                "Students:Q",
-                title="Number of Students",
-                axis=alt.Axis(titleFontSize=14)
-            ),
-            tooltip=["Probability Range", "Students"]
-        ).properties(height=350)
-
-        st.altair_chart(
-            probability_chart,
-            use_container_width=True
-        )
-
     st.divider()
-
     if selected_page == "Student Support":
         # Student Support Filter
         st.subheader("🎯 Student Support Analysis")
@@ -1436,10 +2254,45 @@ try:
             if col in drive_results.columns
         ]
 
+        eligibility_display = drive_results[available_columns].copy()
+
+        if "near_eligible" in eligibility_display.columns:
+            eligibility_display["near_eligible"] = (
+                eligibility_display["near_eligible"]
+                .map({True: "Yes", False: "No"})
+            )
+
         st.dataframe(
-            drive_results[available_columns],
+            eligibility_display,
             use_container_width=True,
-            hide_index=True
+            hide_index=True,
+            height=350,
+            column_config={
+                "student_id": st.column_config.TextColumn(
+                    "Student ID",
+                    width="small"
+                ),
+                "eligibility_status": st.column_config.TextColumn(
+                    "Eligibility Status",
+                    width="small"
+                ),
+                "failed_criteria": st.column_config.TextColumn(
+                    "Failed Criteria",
+                    width="medium"
+                ),
+                "near_eligible": st.column_config.TextColumn(
+                    "Near Eligible",
+                    width="small"
+                ),
+                "improvement_area": st.column_config.TextColumn(
+                    "Improvement Area",
+                    width="small"
+                ),
+                "improvement_gap": st.column_config.TextColumn(
+                    "Improvement Gap",
+                    width="small"
+                )
+            }
         )
 
         st.divider()
@@ -1484,6 +2337,16 @@ try:
             drive_results["eligibility_status"] == "Eligible"
         ].copy()
 
+        eligible_shortlist["skill_development_suggestions"] = (
+            eligible_shortlist.apply(
+                lambda student: get_skill_development_recommendations(
+                    student,
+                    criteria
+                ),
+                axis=1
+            )
+        )
+
         shortlist_columns = [
             "student_id",
             "cgpa",
@@ -1497,7 +2360,7 @@ try:
             "predicted_placement",
             "placement_probability",
             "risk_level",
-            "recommended_training"
+            "skill_development_suggestions"
         ]
 
         available_shortlist_columns = [
@@ -1517,7 +2380,64 @@ try:
         st.dataframe(
             eligible_shortlist,
             use_container_width=True,
-            hide_index=True
+            hide_index=True,
+            height=400,
+            column_config={
+                "student_id": st.column_config.TextColumn(
+                    "Student ID",
+                    width="small"
+                ),
+                "cgpa": st.column_config.NumberColumn(
+                    "CGPA",
+                    format="%.2f"
+                ),
+                "tenth_percentage": st.column_config.NumberColumn(
+                    "10th %",
+                    format="%.1f"
+                ),
+                "twelfth_percentage": st.column_config.NumberColumn(
+                    "12th %",
+                    format="%.1f"
+                ),
+                "backlogs": st.column_config.NumberColumn(
+                    "Backlogs",
+                    format="%d"
+                ),
+                "aptitude_score": st.column_config.NumberColumn(
+                    "Aptitude",
+                    format="%.1f"
+                ),
+                "technical_skills_score": st.column_config.NumberColumn(
+                    "Technical Skills",
+                    format="%.1f"
+                ),
+                "communication_skills_score": st.column_config.NumberColumn(
+                    "Communication",
+                    format="%.1f"
+                ),
+                "internship_experience": st.column_config.TextColumn(
+                    "Internship",
+                    width="small"
+                ),
+                "predicted_placement": st.column_config.TextColumn(
+                    "Predicted Placement",
+                    width="medium"
+                ),
+                "placement_probability": st.column_config.ProgressColumn(
+                    "Placement Probability",
+                    format="%.1f%%",
+                    min_value=0,
+                    max_value=100
+                ),
+                "risk_level": st.column_config.TextColumn(
+                    "Risk Level",
+                    width="small"
+                ),
+                "skill_development_suggestions": st.column_config.TextColumn(
+                    "Skill Development Suggestions",
+                    width="large"
+                )
+            }
         )
 
         shortlist_csv = eligible_shortlist.to_csv(
@@ -1557,13 +2477,23 @@ try:
             drive_results["near_eligible"] == True
         ].copy()
 
+        near_eligible_students["targeted_training_recommendation"] = (
+        near_eligible_students.apply(
+            lambda student: get_targeted_training_recommendation(
+                student,
+                criteria
+            ),
+            axis=1
+        )
+    )
+
         near_eligible_columns = [
             "student_id",
             "improvement_area",
             "improvement_gap",
             "failed_criteria",
             "placement_probability",
-            "recommended_training"
+            "targeted_training_recommendation"
         ]
 
         available_near_columns = [

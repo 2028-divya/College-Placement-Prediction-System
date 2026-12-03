@@ -235,6 +235,52 @@ def get_near_eligible_details(student, criteria):
 
     return None
 
+
+def get_skill_development_recommendations(student, criteria, development_window=10):
+    """
+    Suggest development areas for eligible students whose scores
+    are close to company minimum requirements.
+
+    This is a rule-based development suggestion, not an ML prediction.
+    """
+
+    recommendations = []
+
+    skill_checks = [
+        ("aptitude_score", "min_aptitude_score", "Aptitude Development"),
+        ("technical_skills_score", "min_technical_skills_score", "Technical Skills Development"),
+        ("communication_skills_score", "min_communication_skills_score", "Communication Skills Development")
+    ]
+
+    for student_field, criteria_field, label in skill_checks:
+        score = student[student_field]
+        required_score = criteria[criteria_field]
+
+        if required_score <= score <= required_score + development_window:
+            recommendations.append(label)
+
+    if not recommendations:
+        return "No Specific Development Suggestion"
+
+    return ", ".join(recommendations)
+
+
+def get_targeted_training_recommendation(student, criteria):
+    """
+    Generate a targeted recommendation for a near-eligible student.
+    """
+
+    details = get_near_eligible_details(student, criteria)
+
+    if details is None:
+        return "No Targeted Training Required"
+
+    return (
+        f"Improve {details['improvement_area']} by "
+        f"{details['gap']} to meet company criteria"
+    )
+
+
 if __name__ == "__main__":
 
     test_student = {
